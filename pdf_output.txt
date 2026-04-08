@@ -1,0 +1,266 @@
+ Répar''on des IAs MedievAI BAI3le GenerAI pour un jeu à large échelle 
+Chris&an Toinard 
+1.Introduction 
+L’objectif est d’étendre le projet de programmation précédant en permettant à différents IAs 
+d’entrer en compétition sur la base d’un système réparti à large échelle. Cela offre un j eu 
+multi-participants où chacun gère son IA combattante. 
+Pour cela vous allez travailler en groupe et choisir d’étendre l’un des projets Python réalisés 
+précédemment.  
+La finalité est de permettre de répartir la bataille entre les IAs de différents participants. Il 
+ne faut pas de serveur ni de façon permanente ni de façon transitoire. Chaque participant/
+IA a une copie locale de la bataille pour visualiser la scène, s’y déplacer et voir les scores 
+des IAs participantes.  
+Une IA interagit localement avec la carte. Les actions d’une IA produisent des changements 
+d’état de la partie qui sont transmis aux copies distantes sans passer par un serveur. On 
+souhaite garantir la cohérence des actions malgré l’absence de serveur. Il faut que les 
+changements d’état soient observés par les IAs distantes en transmettant aux copies 
+distantes les changements effectués localement. Il s’agit aussi favoriser la concurrence entre 
+les IAs. Les objectifs de cohérence et de concurrence sont antinomiques.  
+La solution de cohérence repose sur la notion de propriété réseau transmissible en même 
+temps que l’état.  
+La propriété réseau est distincte d’une propriété métier. Cette dernière correspond en 
+pratique à qui appartient l’entité par exemple à quel participant appartient un combattant. 
+Certaines entités peuvent n’avoir aucun propriétaire métier par exemple une case de la scène. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+2.Principe de répartition 
+L’objectif est de réaliser une bataille en réseau sur une base entièrement répartie. La solution 
+doit offrir une cohérence tout en permettant une concurrence importante. Cela permet de  
+A B
+ C
+Pa1 Pa2
+Pb1 Pb1 Pc3 Pc3M3 
+O1
+O2
+O2
+
+garantir que chaque IA respecte les règles de la bataille communes tout en disposant d’une 
+fluidité satisfaisantes. 
+a)Une IA A dispose d’une copie locale de la bataille. Elle peut interagir sur ses 
+éléments Pa1, Pa2 ainsi que  sur ceux des autres IAs Pb1 et Pc3.  
+b)Deux IAs B et C peuvent amener leurs personnages Pb1, Pc3 à engager un combat. 
+Ainsi, Pb1 peut attaquer Pc3 et inversement. Par exemple, un archer peut tirer une 
+flèche sur un cavalier. 
+c)On interdit la notion de tour car elle est peut favorable à la concurrence. Ainsi, on 
+peut imaginer que Pb1 tire une flèche sur Pc3 tandis que celui-ci l’attaque sans 
+attendre un hypothétique tour de combat. 
+d)Bien que deux interactions soient concurrentes la cohérence de la bataille doit être 
+garantie. Par exemple, Pc3 ne peut attaquer Pb1 alors que celui-ci l’a touché de façon 
+mortelle. Ainsi le combat reste globalement intègre puisque Pc3 a transférer sa 
+propriété réseau à Pb1 pour que celui-ci lui décoche une flèche. Pc3 ne pourra 
+déclencher une attaque alors qu’un coup mortel l’a atteint. En effet, Pc3 doit récupérer 
+sa propre propriété réseau en la demandant à Pb1. Ainsi on garantit que, Pc3 découvre 
+qu’il a été atteint mortellement et ne pourra donc pas riposter. Donc l es demandes 
+concurrentes de propriétés réseau résolvent les conflits et empêchent les 
+incohérences.   
+e)Une d’observation ’’en temps réel’’ est faite sur un mode moindre effort (best-
+effort). C’est-à-dire qu’il est acceptable qu’une IA observe avec un certain retard les 
+changements d’état distants. On accepte donc des décalages temporels dans la 
+vision du monde des deux IAs B et C.  
+f)Pour garantir la cohérence, chaque élément de la scène jeu (case, personnage, objet) 
+dispose d’un attribut de propriété réseau qui est cessible. La propriété réseau est 
+transmise avec l’état de la ressource par son propriétaire actuel. Par principe, le 
+propriétaire réseau est unique à un instant donné et il dispose donc de l’état cohérent 
+de cet élément. Il peut donc céder la propriété et un état cohérent à une IA distante. 
+3.Combativité 
+Une des attentes essentielles est d’offrir une bonne combativité. Pour cela vous allez réfléchir 
+aux règles de votre bataille multi-participants, à ses fonctionnalités et aux qualités de service 
+que vous offrez aux participants. V ous devez justifier l’intérêt pour les participants et 
+l’attractivité que cela donne à votre jeu multi-joueurs.  
+Bien que nous ne fixions pas de limite dans les fonctionnalités et qualités proposées, nous 
+vous invitons notamment à proposer une réflexion et une mise en œuvre pour les points 
+suivants : 
+-Définition des règles communes de combat. Ces règles reposent sur celles existantes. 
+Elles devront être partagées par toutes les IAs. Cependant, certaines règles pourront 
+évoluer ou être ajoutées. Par exemple, vous souhaitez permettre des ’’combats ’’ ou 
+des coopérations renforcées entre les personnages de deux participants par exemple à 
+l’encontre d’un troisième participant. C’est à dire que vous permettez des alliances 
+entre armées ou des traitrises.    
+-Respect des règles communes. V otre IA doit appliquer le même ensemble de règles et 
+ce sur l’ensemble des joueurs. Cela peut conduire par exemple à échanger entre les 
+entités d’application (les différents participants) les règles partagées (stratégies 
+permises, alliances, traitrises, …)  avant de commencer une partie.  
+-Participation à une partie. V ous permettez de créer une partie entre différents 
+participants. Cela peut passer par exemple par un mécanisme d’invitation comme le 
+principe d’une session zoom. Vous évitez d’avoir à attendre que tous les 
+participants soient présents pour commencer une partie. Ce qui signifie que vous 
+permettez à une IA de s’exécuter sans attendre l’arrivée des autres joueurs. 
+-Gestion des mondes et des ressources. Par exemple, vous permettez la création de 
+mondes illimités. Ceux-ci évoluent alors et se créent dynamiquement en fonction des 
+déplacements des personnages dans le monde infini. On peut envisager qu’une entité 
+calcule localement une partie de ce monde tout en garantissant sa cohérence via des 
+constantes (graines aléatoires) définies à la création de la partie. Il peut s’agir de 
+graines associées aux positions x et y permettant de calculer les obstacles et les 
+trajectoires. Dans le cas d’un monde infini, le calcul local du monde est à privilégier 
+puisque transmettre les résultats des calculs aux autres entités serait à l’inverse 
+complexe et coûteux.  
+-Gestion des édifices et des ressources. V ous permettez que chaque participant puisse 
+placer un certain nombre d’édifices et de ressources dans la scène. Cela permettrait à 
+chaque participant de créer dynamiquement de nouveaux édifices et ressources 
+disponibles pour les autres participants afin de rendre attractif le jeu. C’est 
+particulièrement vrai lorsqu’un nouveau participant arrive : un nouvel arrivant doit 
+pouvoir placer des nouveaux objets dans la scène de façon cohérente. 
+V ous devez définir précisément les règles, fonctionnalités et qualités de votre jeu basé sur des 
+IAs réparties. V ous devez non seulement justifier les avantages proposés par elles mais aussi 
+leurs inconvénients. Autrement dit vous devez définir clairement les limitations notamment en 
+termes de combativité et d’attractivité. 
+   
+4.Travail du point de vue réseau 
+V ous allez définir et justifier les approches et les protocoles qui supportent votre jeu multi-
+participants.  
+V ous devez concevoir et mettre en œuvre ces approches et ces protocoles. Il est laissé libre 
+cours à votre imagination.  
+Cependant, vous devez justifier clairement que votre proposition répond bien à des 
+fonctionnalités et qualités des services demandées. V ous devez aussi préciser quelles sont les 
+limites de vos approches et de vos protocoles. 
+Pour cela, vous définissez pour chaque fonctionnalité ou qualité, les principes et les 
+protocoles que vous concevez. V ous définissez les avantages et les limites. 
+Pour chaque protocole, vous expliquez sa mise en œuvre. Donc vous devez justifier que votre 
+code réalise de façon satisfaisante ce protocole.  
+En effet, on peut tout à fait proposer un bon protocole mais dont la réalisation est défaillante. 
+Par exemple, vous ne préservez pas les limites des messages pour les messages transmis via 
+TCP donc votre réalisation ne fonctionne pas c’est-à-dire marche de façon tout à fait 
+erratique. 
+5.Travail du point de vue système 
+V ous allez devoir définir l’architecture système que vous proposez de mettre en œuvre.  
+L’architecture système de votre logiciel doit supporter efficacement votre IA, l’algorithmique 
+du combat ainsi que les mécanismes réseau que vous avez conçus et mis en œuvre.  
+Cette architecture se décrit comme un ensemble de processus, d’activités, de mécanismes de 
+communication et de synchronisation entre ces processus et activités. 
+V ous devez justifier votre architecture système notamment vis-à-vis des évolutions possibles, 
+de la séparation des tâches mais aussi de son déterminisme et du traitement de la concurrence. 
+En particulièrement, la présence d’activités au sein d’un même processus créé des problèmes 
+de concurrences complexes et ne garantissent ni simplicité ni performance. 
+V ous devez reprendre l’ensemble des fonctionnalités, qualités et protocoles réseau et justifier 
+les avantages et inconvénients de votre architecture système au regard des objectifs visés. 
+Il est demandé de justifier l’efficacité de votre architecture. Ainsi, une architecture utilisant 
+des activités peut être rendue inefficace en raison des mécanismes de synchronisation choisis 
+(par exemple, chaque activité s’exécute en exclusion mutuelle interdisant tout parallélisme).  
+Il vous est aussi demandé de justifier que votre architecture offre bien un bon traitement de la 
+concurrence. En effet, la concurrence entre les processus ou les activités peut laisser des 
+données partagées dans un état incohérent. Il faut donc que vous identifiez ces problèmes et 
+justifiez les mécanismes de synchronisation que vous proposez. 
+V ous devez aussi justifier que la mise en œuvre de votre architecture système est correcte. 
+V ous montrez notamment que vous traitez les cas d’erreurs et les exceptions système. Ainsi, 
+vous devez justifier que votre code a bien le comportement et le déterministe attendu. 
+6.Passage à l’échelle 
+V otre jeu doit pouvoir passer le plus possible à l’échelle. Cet aspect est secondaire mais il 
+offre des bonus supplémentaires en termes d’évaluation puisque le jeu sera plus ou moins 
+largement et efficacement multi-participants. 
+Le passage à l’échelle se caractérise par différents aspects : 
+a)Le nombre de participants simultanés qu’autorise votre jeu. Celui-ci doit supporter au 
+moins deux participants dans une partie. Le nombre de joueurs peut être limité pour 
+des raisons d’interface utilisateur, d’architecture système ou de mécanisme réseau. 
+b)V ous pourrez donner une mesure des performances de votre jeu qui se base sur des 
+expérimentations réelles. Ainsi, il n’est pas utile d’annoncer un nombre illimité de 
+joueurs si vous n’avez testé votre jeu qu’entre quelques joueurs. 
+c)V os mesures de performances peuvent notamment porter sur : 
+-la capacité de l’interface utilisateur à supporter un grand nombre de joueurs 
+-l’architecture système qui autorise une dégradation lente des performances en fonction  
+du nombre de joueurs 
+-les protocoles réseau que vous avez définis pour minimiser la surcharge réseau et  
+machine 
+-la fluidité du jeu en fonction du nombre de joueurs et du volume d’interaction. 
+Sur tous ces points, il est inutile de dire ma solution est efficace si vous n’avez pas fait de 
+réelles quantifications portant sur différentes expérimentations et volumétries. V ous devez 
+donc être capable de définir les limites de vos expériences et les points non mesurés.  
+7.Objectifs de sécurité 
+V otre jeu doit éventuellement proposer des propriétés et des mécanismes de sécurité. 
+Cet aspect est aussi secondaire. 
+Les objectifs de sécurité peuvent porter notamment sur : 
+a)l’identification des participants. Ainsi, si vous utilisez des identifiants pour chaque 
+participant, ceux-ci doivent être le plus possible confidentiels et intègres. La 
+confidentialité peut par exemple reposer sur une connexion de type SSL qui chiffre les 
+données transmises entre les différents joueurs. L’intégrité peut consister en un 
+mécanisme de signature de l’identifiant afin d’éviter que quelqu’un ne forge un 
+identifiant à la place d’un autre joueur. 
+b)la difficulté de rejouer un identifiant pour usurper une identité. Pour cela, vous pouvez 
+par exemple ajouter une durée de vie à l’identifiant afin qu’il soit recalculé 
+régulièrement. Couplé à une signature on peut alors limiter les attaques par rejeu. 
+c)la difficulté de forger un message malveillant. Par exemple, vous utilisez une 
+cryptographie à clés asymétriques afin d’ajouter une somme de contrôle signée dans 
+les messages. Ainsi, le récepteur peut vérifier l’intégrité et l’authenticité du message. 
+d)la difficulté de conduire des attaques système ou d’injecter des données dans le jeu. 
+Une attaque système peut notamment correspondre à faire exécuter à l’interface 
+Python un script malveillant qui écrit dans la mémoire partagée lue par le composant 
+réseau.  
+Dans tous les cas, vous devrez tenter d’identifier les limites de votre solution en termes de 
+sécurité. Ainsi, vous pourrez décrire les failles résiduelles ou les attaques non couvertes voir 
+dérouler des preuves de concept pour ces attaques. 
+8.Organisation de l’équipe 
+V ous allez structurer librement une équipe d’étudiants. Au total on doit retrouver à peu près le 
+même nombre de groupe que pour le projet de programmation. 
+Un étudiant sera choisi comme coordinateur pour l’équipe afin de rendre compte du travail au 
+sein de l’équipe, mettre en place des processus de décision et de coopération entre les 
+membres de l’équipe. Le coordinateur sera chargé des échanges avec l’enseignant qui encadre 
+le projet. 
+V ous êtes entièrement libre de vous organiser au sein de l’équipe. Cependant, vous devez, 
+avant de vous engager dans une solution ou une organisation, l’exposer précisément à 
+l’encadrant. La présence aux séances de suivi est obligatoire pour toute l’équipe et doit 
+contribuer à la coordination et aux échanges. 
+Une auto-évaluation vous est demandée. V ous devez le plus possible prendre en charge un 
+problème ou une fonctionnalité du début à la fin (c’est-à-dire de sa définition, conception 
+de la solution, mise en œuvre, test et intégration, justification). Si le travail à plusieurs, sur un 
+même problème ou fonctionnalité, est toléré vous devez par ailleurs avoir proposé une 
+contribution individuelle. V ous devez décrire et justifier vos contributions. V ous vous donnez 
+une note et une position dans le groupe et vous les justifiez. 
+Une évaluation par les pairs est demandée. Pour cela les différents membres devront donner 
+un avis sur le coordinateur. Celui-ci attribuera une note à chacun des membres. Il justifiera les 
+notes données au regard des contributions de chacun des membres. 
+9.Contraintes de développement 
+V ous devez développer l’approche de répartition et la mise en réseau en C avec les 
+mécanismes système adaptés (API socket, processus, thread, IPC, mécanismes de 
+synchronisation, …). 
+Nous exigeons que vous utilisiez deux processus : un pour la partie réseau et un autre 
+pour la partie Python. Il vous faudra donc utiliser des mécanismes de communication et de 
+synchronisation entre les processus Python et C. Cela vous demande donc de faire de la 
+programmation système à la fois en Python et en C. Par contre, la partie réseau doit être 
+développée entièrement en C au moyen de l’interface socket. 
+Nous vous laissons libre de développer sous Unix ou sous Windows.  
+Le fait de fournir une solution sous Windows vous donnera une plus-value dans la mesure où 
+c’est un OS sur lequel vous n’avez pas de cours de programmation système ni réseau. Un OS 
+Windows actuel est très proche d’un Unix et la programmation en C sur ces deux plateformes 
+présente de nombreuses similarités. Cependant, il existe des spécificités à Windows que vous 
+devrez étudier afin de maîtriser la programmation système sur cet OS. C’est pourquoi nous 
+évaluerons positivement votre capacité à proposer une solution sous Windows. 
+V ous pouvez proposer une solution multi-plateformes supportant à la fois Unix et Windows. 
+10.Travail attendu 
+V ous devez proposer très vite une première version du jeu durant les séances de suivi.  
+Ainsi, plus vous fournissez rapidement une première version de répartition entre deux 
+joueurs qui permet de partager une scène en ’’temps réel’’ selon les objectifs suivants : 
+1)Permettre que chaque joueur place des objets dans la scène lors de son arrivée 
+2)Une IA envoie immédiatement une mise à jour lorsqu’elle modifie la scène 
+3)La mise à jour modifie la scène distante 
+4)Un nouvel arrivant place ses ressources en concurrence sauvage avec les joueurs 
+existants 
+5)On doit observer des incohérences en particulier à l’arriver d’un participant par exemple 
+remplacement brutal de ressources par des nouvelles 
+6)Une IA locale doit pouvoir interagir avec les ressources de l’IA distante 
+7)La simulation doit se dérouler au mieux en mode best-effort 
+Sur la base de cette première version vous proposerez une seconde version garantissant la 
+cohérence selon les principes énoncés : 
+1)Un jeu demande la propriété réseau avant une action 
+2)Le propriétaire envoie la propriété et l’état de la ressource 
+3)Le demandeur vérifie si l’action est possible à la réception 
+4)Il réalise la mise à jour la scène locale de façon visuelle 
+5)Il transmet la mise à jour pour les participants distants 
+6)La réception de la mise jour modifie la scène du participant distant  
+7)Le jeu produit un déroulement cohérent qui est démontrable 
+V ous pouvez proposer d’autres améliorations (passage à l’échelle, sécurité, multi-plateforme, 
+…) une fois que la cohérence est garantie. 
+La livraison finale consiste en une soutenance avec en 2 diapositives qui justifient la solution 
+au regard du cahier des charges, les avantages, les inconvénients ainsi que les évaluations 
+et mesures faites. La soutenance repose essentiellement en une démonstration qui illustre le 
+fonctionnement, les avantages et inconvénients.  
+V ous fournissez aussi un rapport d’auto-évaluation/évaluation des pairs. Ce rapport est 
+individuel. On doit retrouver sur le dépôt GIT des éléments appuyant vos dires. 
+V otre travail sera évalué sur la base 1) de votre contribution durant les séances, 2) du rapport 
+d’auto-évaluation/évaluation des pairs associé au GIT et 3) de la soutenance finale. 
+Une attention particulière sera portée à votre autonomie, à votre capacité à communiquer et 
+justifier vos contributions ainsi qu’à la qualité de la démonstration.

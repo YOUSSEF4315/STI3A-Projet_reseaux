@@ -4,6 +4,12 @@ Moteur de bataille - gère unités, équipes, progression du temps, actions des 
 from __future__ import annotations
 import math
 from typing import Dict, List, Optional, Iterable, Any
+import uuid
+
+try:
+    import ipc_python
+except ImportError:
+    ipc_python = None
 
 from .map import BattleMap
 
@@ -37,6 +43,10 @@ class Game:
             self.next_decision_time[team] = 0.0
 
     def add_unit(self, unit: Any, team: str, row: int, col: int) -> None:
+        if not hasattr(unit, "uid"):
+            # ID deterministe pour que les paires reseau partagent meme ID
+            tname = type(unit).__name__
+            unit.uid = f"{team}_{tname}_{row}_{col}"
         setattr(unit, "team", team)
         self.units.append(unit)
         self.map.place_unit(unit, row, col)
@@ -89,6 +99,19 @@ class Game:
         if not self.running:
             return
 
+        if ipc_python:
+            net_actions = ipc_python.pop_actions()
+            for n_act in net_actions:
+                if n_act.get("type") == "move":
+                    tu = self._find_unit_by_uid(n_act.get("uid"))
+                    if tu:
+                        self._do_move(tu, n_act.get("x"), n_act.get("y"), dt, is_local=False)
+                elif n_act.get("type") == "attack":
+                    ta = self._find_unit_by_uid(n_act.get("att_uid"))
+                    tt = self._find_unit_by_uid(n_act.get("tgt_uid"))
+                    if ta and tt:
+                        self._do_attack(ta, tt, is_local=False)
+
         all_actions: List[tuple[Any, ...]] = []
         for team, controller in self.controllers.items():
             if not self.alive_units_of_team(team):
@@ -135,7 +158,13 @@ class Game:
                 _, attacker, target = action
                 self._do_attack(attacker, target)
 
-    def _do_move(self, unit: Any, target_x: float, target_y: float, dt: float) -> bool:
+    def _find_unit_by_uid(self, uid: str) -> Optional[Any]:
+        for u in self.units:
+            if getattr(u, "uid", None) == uid:
+                return u
+        return None
+
+    def _do_move(self, unit: Any, target_x: float, target_y: float, dt: float, is_local: bool = True) -> bool:
         if getattr(unit, "hp", 0) <= 0:
             return False
 
@@ -158,9 +187,12 @@ class Game:
             new_x = float(unit.x) + ux * step
             new_y = float(unit.y) + uy * step
 
+        if is_local and ipc_python:
+            ipc_python.send_action({"type": "move", "uid": getattr(unit, "uid", ""), "x": new_x, "y": new_y})
+
         return self.map.move_unit(unit, new_x, new_y)
 
-    def _do_attack(self, attacker: Any, target: Any) -> None:
+    def _do_attack(self, attacker: Any, target: Any, is_local: bool = True) -> None:
         if getattr(attacker, "hp", 0) <= 0:
             return
         if getattr(target, "hp", 0) <= 0:
@@ -184,6 +216,9 @@ class Game:
         hp_before = float(getattr(target, "hp", 0.0))
         dmg = attacker.attaquer(target, dist, k_elev)
         hp_after = float(getattr(target, "hp", 0.0))
+
+        if is_local and ipc_python:
+            ipc_python.send_action({"type": "attack", "att_uid": getattr(attacker, "uid", ""), "tgt_uid": getattr(target, "uid", "")})
 
         try:
             dmg_val = float(dmg) if dmg is not None else 0.0

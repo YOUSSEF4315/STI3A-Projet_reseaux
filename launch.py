@@ -6,10 +6,52 @@ This script provides a simple way to launch the game with the MVP architecture.
 """
 
 import sys
+import subprocess
+import os
+import atexit
+
+network_process = None
+
+def start_network():
+    global network_process
+    ipc_port = 4000
+    p2p_port = 6000
+    if len(sys.argv) >= 3:
+        try:
+            ipc_port = int(sys.argv[1])
+            p2p_port = int(sys.argv[2])
+        except:
+            pass
+            
+    # Compile if not exists
+    exe_path = os.path.join("network", "moteur_p2p.exe")
+    if not os.path.exists(exe_path):
+        print("Compiling network engine...")
+        subprocess.run([sys.executable, "-m", "ziglang", "cc", "network/moteur_p2p.c", "-o", exe_path, "-lws2_32"])
+        
+    peers = sys.argv[3:]
+    
+    cmd = [exe_path, str(ipc_port), str(p2p_port)] + peers
+    print(f"Starting P2P Engine: {' '.join(cmd)}")
+    network_process = subprocess.Popen(cmd)
+    
+    # Init Python IPC
+    sys.path.append(os.path.abspath("network"))
+    import ipc_python
+    ipc_python.init_ipc(ipc_port)
+
+def cleanup_network():
+    if network_process:
+        network_process.terminate()
+
+atexit.register(cleanup_network)
 
 def show_menu():
     print("=" * 50)
-    print("  MedievAIl BAIttle GenerAIl - Launcher")
+    print("  MedievAIl BAIttle GenerAIl - Launcher (Network P2P)")
+    print("=" * 50)
+    print(f"  Network IPC Port: {sys.argv[1] if len(sys.argv) > 1 else 4000}")
+    print(f"  Network P2P Port: {sys.argv[2] if len(sys.argv) > 2 else 6000}")
     print("=" * 50)
     print("\nAvailable modes:")
     print("  1. GUI Menu - Fullscreen (Recommended)")
@@ -23,6 +65,8 @@ def show_menu():
     print("=" * 50)
 
 def main():
+    print("Initializing Network...")
+    start_network()
     while True:
         show_menu()
         choice = input("\nSelect mode (0-7): ").strip()
